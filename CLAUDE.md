@@ -1,7 +1,3 @@
-This project contains schemas for a Postgres database containing quantified life data that is running in Railway.
+This project contains the schemas for the Quantified Life Postgres database. It runs on Kevin's factory box, created by `roles/quantified_life` in mieubrisse/dotfiles, which pins each file here by commit and SHA-256. It moved there from Railway on 2026-11-30 (Linear KEV-1050); Railway's copy is archived as a dump on the box.
 
-You have the `railway` CLI available for your use.
-
-The project is called `n8n` in Railway. The Postgres service is called `Quantified Life Postgres`.
-
-The `.sql` files in this directory represent the schemas of the tables in the Postres database.
+The `.sql` files in this directory represent the schemas of the tables in the Postgres database.
