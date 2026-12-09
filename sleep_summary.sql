@@ -1,4 +1,10 @@
--- updated DDL for the *camel-case → snake-case* field names you just adopted
+-- Kevin's sleep sessions, one row per session: the night's main sleep and any naps (is_main_sleep).
+-- Columns are the source's camelCase fields in snake_case; each column's comment names its field.
+--
+-- History: 1,397 sessions from 2022-12-29 to 2026-11-02, pulled from Fitbit by n8n into the Railway
+-- database until the Fitbit API shut down, then loaded on the factory box from the 2026-11-30 Railway
+-- snapshot (Linear KEV-1229). Nothing writes the table today; the Google Health pull that replaces
+-- Fitbit is Linear KEV-355. This DDL reproduces the Railway table exactly, constraint names included.
 CREATE TABLE IF NOT EXISTS sleep_summary (
     -- calendar bucket + absolute timestamps
     start_time             TIMESTAMPTZ NOT NULL,          --  "startTime"
@@ -6,7 +12,6 @@ CREATE TABLE IF NOT EXISTS sleep_summary (
 
     sleep_date             DATE        NOT NULL,          --  "date"
 
-    -- raw duration from the API and a convenient INTERVAL
     duration_ms            INTEGER     NOT NULL CHECK (duration_ms >= 0),     -- "durationMs"
 
     -- overall quality
