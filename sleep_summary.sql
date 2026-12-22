@@ -13,8 +13,8 @@
 --   *_30d_avg_minutes  always NULL. Fitbit sent these averages and Google does not; compute one with
 --                      avg() over the 30 days you want.
 --   efficiency_pct     computed as 100 * minutesAsleep / minutesInSleepPeriod. Google sends no efficiency.
---                      Against the Fitbit rows, the same sum over the stages matches the stored
---                      number exactly in 866 of the 1,284 rows with stages and within 3 points in 1,164.
+--                      Worked out the same way from their stages, the Fitbit rows match their own stored
+--                      number exactly in 1,088 of the 1,284 rows with stages and within 3 points in 1,280.
 --   sleep_date         the local date the session ended on, as Fitbit's was in 1,390 of 1,397 rows.
 CREATE TABLE IF NOT EXISTS sleep_summary (
     -- calendar bucket + absolute timestamps
