@@ -6,7 +6,8 @@
 -- Reading it:
 --   NULL             Google has no value for that day: usually the watch was not worn or, for a recent day, has
 --                    not synced yet. A zero is a real zero. Each column has its own missing days, so average it
---                    over the days it has. total_energy_kcal is an estimate that is there for every day.
+--                    over the days it has. total_energy_kcal is an estimate that is there for every day, and so
+--                    are the three heart_zone_*_from_bpm bounds, watch worn or not.
 --   today's row      has last night's values once the watch has synced; its day totals are partial until the day
 --                    ends. Google may still change the last days after a sync.
 --   a travel day     is as long as his local day was, so its minutes add up to more than 24 hours after a flight west
