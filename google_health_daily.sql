@@ -4,13 +4,15 @@
 -- 2022-12-29, the first day Google has, which is the first day of sleep_summary too. Sleep is there, not here.
 --
 -- Reading it:
---   NULL             Google has no value for that day. With heart_rate_avg_bpm NULL the watch was not worn. A
---                    zero is a real zero.
---   today's row      is partial until the day ends, and Google may still change the last days after a sync
+--   NULL             Google has no value for that day: usually the watch was not worn or, for a recent day, has
+--                    not synced yet. A zero is a real zero. Each column has its own missing days, so average it
+--                    over the days it has. total_energy_kcal is an estimate that is there for every day.
+--   today's row      has last night's values once the watch has synced; its day totals are partial until the day
+--                    ends. Google may still change the last days after a sync.
 --   a travel day     is as long as his local day was, so its minutes add up to more than 24 hours after a flight west
---   113 days empty   the watch recorded nothing from 2024-03-03 to 2024-06-23
+--   112 days empty   the watch recorded nothing from 2024-03-03 to 2024-06-22
 --   oxygen           comes and goes: under a quarter of the days have it, with gaps of months
---   skin temperature starts on 2025-02-01
+--   skin temperature starts on 2025-02-01, and active_energy_kcal on 2026-05-07
 --   workouts         are not here. Hevy is the record of Kevin's training; the heart zone minutes cover the
 --                    whole day, training included.
 -- Google's field reference: https://developers.google.com/health/data-types
@@ -39,7 +41,7 @@ CREATE TABLE IF NOT EXISTS google_health_daily (
     steps                         INTEGER,    -- steps
     distance_m                    INTEGER,    -- distance
     active_energy_kcal            REAL,       -- active-energy-burned
-    total_energy_kcal             REAL,       -- total-calories; an estimate even on a day without the watch
+    total_energy_kcal             REAL,       -- total-calories
     light_activity_minutes        INTEGER,    -- active-minutes, by how hard he was moving
     moderate_activity_minutes     INTEGER,
     vigorous_activity_minutes     INTEGER,
