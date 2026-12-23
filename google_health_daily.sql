@@ -7,7 +7,7 @@
 --   NULL             Google has no value for that day. With heart_rate_avg_bpm NULL the watch was not worn. A
 --                    zero is a real zero.
 --   today's row      is partial until the day ends, and Google may still change the last days after a sync
---   114 days empty   the watch recorded nothing from 2024-03-03 to 2024-06-23
+--   113 days empty   the watch recorded nothing from 2024-03-03 to 2024-06-23
 --   oxygen           comes and goes: under a quarter of the days have it, with gaps of months
 --   skin temperature starts on 2025-02-01
 --   workouts         are not here. Hevy is the record of Kevin's training; the heart zone minutes cover the
@@ -44,12 +44,15 @@ CREATE TABLE IF NOT EXISTS google_health_daily (
     vigorous_activity_minutes     INTEGER,
     sedentary_minutes             INTEGER,    -- sedentary-period
 
-    -- minutes with his heart rate in each of Google's zones. That day's bounds, in beats per minute, are in
-    -- payload->'dailyHeartRateZones'->'heartRateZones'.
+    -- minutes with his heart rate in each of Google's zones, and where that day's zones began. Google works the
+    -- bounds out afresh each day.
     heart_zone_light_minutes      INTEGER,    -- time-in-heart-rate-zone
     heart_zone_moderate_minutes   INTEGER,
     heart_zone_vigorous_minutes   INTEGER,
     heart_zone_peak_minutes       INTEGER,
+    heart_zone_moderate_from_bpm  SMALLINT,   -- daily-heart-rate-zones
+    heart_zone_vigorous_from_bpm  SMALLINT,
+    heart_zone_peak_from_bpm      SMALLINT,
 
     payload                       JSONB       NOT NULL,              -- each data type's answer as Google sent it
     pulled_at                     TIMESTAMPTZ NOT NULL DEFAULT now() -- when this version of the row was first seen
