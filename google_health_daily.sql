@@ -7,6 +7,7 @@
 --   NULL             Google has no value for that day. With heart_rate_avg_bpm NULL the watch was not worn. A
 --                    zero is a real zero.
 --   today's row      is partial until the day ends, and Google may still change the last days after a sync
+--   a travel day     is as long as his local day was, so its minutes add up to more than 24 hours after a flight west
 --   113 days empty   the watch recorded nothing from 2024-03-03 to 2024-06-23
 --   oxygen           comes and goes: under a quarter of the days have it, with gaps of months
 --   skin temperature starts on 2025-02-01
