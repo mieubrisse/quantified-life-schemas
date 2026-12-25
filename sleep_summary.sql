@@ -29,12 +29,12 @@
 --
 -- WHAT NOT TO COMPARE: minutes awake, asleep or in a stage, or efficiency, on nights up to 2026-11-02 with
 -- the same on later nights. From 2026-09-23 on Google scored his nights otherwise than Fitbit did. In the 42
--- staged nights compared from then to 2026-11-02, counted as above, Google has more minutes awake in 41 and
--- fewer in none, though never over 15 more. So a small step up in time awake, and down in time asleep, at
--- 2026-11-03 is the change of source and not his sleep. Compare nights within one side of it.
+-- staged nights compared from then to 2026-11-02, counted as above, Google has more minutes awake in all
+-- 42, though never over 15 more. So a small step up in time awake, and down in time asleep, at 2026-11-03 is
+-- the change of source and not his sleep. Compare nights within one side of it.
 --
--- In a session without stages (deep_minutes is NULL) wake_minutes says little: Fitbit's rows hold 0 in 93 of
--- 102, which is no count rather than a night without waking. Leave those out of anything about time awake.
+-- In a session without stages (deep_minutes is NULL) wake_minutes says little: Fitbit's rows in the view hold
+-- 0 in 93 of 102, which is no count rather than a night without waking. Leave those out of anything about time awake.
 CREATE TABLE IF NOT EXISTS sleep_summary (
     -- calendar bucket + absolute timestamps
     start_time             TIMESTAMPTZ NOT NULL,          --  "startTime"
