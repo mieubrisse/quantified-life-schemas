@@ -1,4 +1,7 @@
--- Kevin's sleep sessions, one row per session: the night's main sleep and any naps (is_main_sleep).
+-- Kevin's sleep sessions: the night's main sleep and any naps (is_main_sleep).
+--
+-- TO COUNT, LIST OR AVERAGE NIGHTS, READ THE VIEW sleep_summary_deduplicated, at the end of this file. It has
+-- these columns and each session once. The table holds 45 Fitbit sessions two or three times.
 --
 -- Two sources, in one table so that a reader needs only this one:
 --   up to 2026-11-02  Fitbit's API, pulled by n8n until Fitbit shut it down: 1,397 sessions from
@@ -49,3 +52,37 @@ CREATE TABLE IF NOT EXISTS sleep_summary (
 
 CREATE INDEX IF NOT EXISTS idx_sleep_summary_start_time ON sleep_summary (start_time);
 CREATE INDEX IF NOT EXISTS idx_sleep_summary_end_time ON sleep_summary (end_time);
+
+-- sleep_summary with each session once: what to read for nights, totals and averages (Linear KEV-2242).
+--
+-- Why the table has doubles: n8n asked Fitbit for the last 20 days again every 12 hours and upserted on
+-- (start_time, end_time). A session whose start or end Fitbit had changed since the last pull no longer matched its
+-- stored row, so it went in as a second one and the first stayed. That left 48 outdated rows, on dates from
+-- 2025-08-28 to 2026-09-29, of two kinds:
+--   cut short   Pulled before the whole sleep had reached Fitbit. It shares its start (one nap: its end) with the
+--               longer row that came later.
+--   redrawn     Every night from 2026-05-04 to 2026-05-24, one 20-day pull's worth, is stored in two forms whose
+--               starts and ends both differ, so Fitbit had evidently changed how it draws sleep. The later form's
+--               light_30d_avg_minutes is higher than that of the older row it overlaps, or the older row has none,
+--               which is what tells the two apart.
+-- The view leaves the outdated row out and keeps Fitbit's last version. Checked on 2026-12-25 against the Google
+-- Health API, which still serves those nights: in all 45 the row kept is the one Google has, and none left out is.
+--
+-- The outdated rows stay in the table, because Fitbit's API is gone and nothing could fetch them again. Google's
+-- rows need no such care: quantified-life-sleep-pull replaces a session that Google has redrawn.
+CREATE OR REPLACE VIEW sleep_summary_deduplicated AS
+SELECT *
+FROM sleep_summary AS session
+WHERE NOT EXISTS (
+    SELECT
+    FROM sleep_summary AS other
+    WHERE other.start_time < session.end_time AND other.end_time > session.start_time
+      AND (
+          -- Cut short
+          (other.start_time = session.start_time AND other.end_time > session.end_time)
+          OR (other.end_time = session.end_time AND other.start_time < session.start_time)
+          -- Redrawn
+          OR (session.sleep_date BETWEEN '2026-05-04' AND '2026-05-24'
+              AND other.light_30d_avg_minutes > coalesce(session.light_30d_avg_minutes, 0))
+      )
+);
