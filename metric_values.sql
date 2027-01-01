@@ -48,10 +48,6 @@ set_days AS (
         date,
         is_fitnotes_import,
         count(*) FILTER (WHERE set_type <> 'warmup' AND reps > 0) AS working_sets,
-        -- Running, cycling, spinning, rowing machine, swimming, stair machine
-        sum(duration_seconds) FILTER (WHERE exercise_template_id IN (
-            'AC1BB830', 'D8F7F851', '213AB238', '0222DB42', 'B60A678F', '4377A52C'
-        )) / 60.0 AS cardio_minutes,
         sum(duration_seconds) FILTER (
             WHERE exercise_template_id = '38d57963-c1f4-47d5-a141-8091e31b9df2'
         ) / 60.0 AS bouldering_minutes,
@@ -61,6 +57,31 @@ set_days AS (
         max(weight_kg) FILTER (WHERE exercise_template_id = '7B8D84E8' AND reps > 0) AS overhead_press
     FROM hevy_workout_sets
     JOIN hevy_workouts USING (workout_id)
+    GROUP BY date, is_fitnotes_import
+),
+cardio_days AS (
+    -- Counted as cardio-minutes.py in mieubrisse/dotfiles counts it: the same exercises, in whole minutes, and only ten
+    -- minutes or more of one, since less is a warm-up
+    SELECT date, is_fitnotes_import, sum(minutes) AS cardio_minutes
+    FROM (
+        SELECT date, is_fitnotes_import, round(sum(duration_seconds) / 60.0) AS minutes
+        FROM hevy_workout_sets
+        JOIN hevy_workouts USING (workout_id)
+        WHERE exercise_template_id IN (
+            '213AB238', -- spinning
+            'D8F7F851', -- cycling
+            'AC1BB830', -- running
+            'B60A678F', -- swimming
+            '0222DB42', -- rowing machine
+            '4377A52C', -- stair machine, by steps
+            '4377A52B', -- stair machine, by floors
+            '3303376C', -- elliptical trainer
+            '243710DE', -- treadmill
+            '43573BB8'  -- air bike
+        )
+        GROUP BY date, is_fitnotes_import, workout_id, exercise_index
+    ) AS bout
+    WHERE minutes >= 10
     GROUP BY date, is_fitnotes_import
 )
 
@@ -191,6 +212,7 @@ SELECT
     'hevy_workouts ' || workout_days.date
 FROM workout_days
 LEFT JOIN set_days USING (date, is_fitnotes_import)
+LEFT JOIN cardio_days USING (date, is_fitnotes_import)
 CROSS JOIN today
 CROSS JOIN LATERAL (VALUES
     ('workouts', workouts),

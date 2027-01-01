@@ -3,9 +3,9 @@
 -- transaction, from the copy of his account that the factory box keeps. So never write here; correct it in Hevy.
 --
 -- Reading it:
---   is_fitnotes_import  his years in FitNotes, 2014 to August 2025, brought into Hevy. FitNotes kept no time of day and
---                       no kind of set, so there the clock times and the length are invented and every set is
---                       'normal', warm-ups included.
+--   is_fitnotes_import  logged in FitNotes, before Hevy, and brought over. FitNotes kept no time of day and no kind of
+--                       set, so there the clock times and the length are invented and every set is 'normal', warm-ups
+--                       included.
 --   weight_kg           a machine or cable load compares only with the same machine in the same gym. Barbell loads
 --                       compare everywhere.
 --   distance_m          missing on Spinning, whose distance he writes in the exercise's note
