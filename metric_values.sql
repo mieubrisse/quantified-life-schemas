@@ -1,6 +1,7 @@
--- metric_values: every number about Kevin in this database, one row per value, in the same columns whatever recorded it
--- (Linear KEV-2924). Read this for any question about a metric, or about two from different sources. Go to a source's
--- own table only for what is not here, such as the stages of a night or the sets of a workout.
+-- metric_values: Kevin's sleep, heart, activity, body, training, caffeine and one-off readings, one row per value, in the
+-- same columns whatever recorded it (Linear KEV-2924). His screen time is not in it. Read this for any question about a
+-- metric, or about two from different sources. Go to a source's own table only for what is not here, such as the stage
+-- timeline of a night or the sets of a workout.
 --
 -- It is a plain view, worked out as it is read, so it cannot lag its tables. Apply it after every other file.
 --
