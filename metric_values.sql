@@ -151,7 +151,8 @@ CROSS JOIN LATERAL (VALUES
     ('heart_zone_vigorous_from', day.heart_zone_vigorous_from_bpm, false),
     ('heart_zone_peak_from', day.heart_zone_peak_from_bpm, false)
 ) AS figure (metric, value, is_over_the_day)
-WHERE figure.value IS NOT NULL
+-- Google sends NaN for a baseline it has not worked out yet, which is no value
+WHERE figure.value IS NOT NULL AND figure.value <> 'NaN'
 
 UNION ALL
 
