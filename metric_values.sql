@@ -1,7 +1,7 @@
--- metric_values: Kevin's sleep, heart, activity, body, training, caffeine, eye and one-off readings, one row per value,
--- in the same columns whatever recorded it (Linear KEV-2924). His screen time is not in it. Read this for any question
--- about a metric, or about two from different sources. Go to a source's own table only for what is not here, such as
--- the stage timeline of a night or the sets of a workout.
+-- metric_values: Kevin's sleep, heart, activity, body, training, caffeine, eye and one-off readings and his blood results,
+-- one row per value, in the same columns whatever recorded it (Linear KEV-2924). His screen time is not in it. Read this
+-- for any question about a metric, or about two from different sources. Go to a source's own table only for what is not
+-- here, such as the stage timeline of a night or the sets of a workout.
 --
 -- It is a plain view, worked out as it is read, so it cannot lag its tables. Apply it after every other file.
 --
@@ -11,7 +11,7 @@
 --               figure over a day, training included
 --   value       the number, in the metric's unit. NULL when the result is words
 --   comparator  '<' or '>' when value is a limit and not a measurement: '<' and 30 is "under 30"
---   value_text  the result as given, where it is no number
+--   value_text  the result as given, where it is no number. Beside a limit, the words the lab put with it.
 --   flag        a mark he put on this value, such as red or yellow
 --   note        what was said about this value
 --   is_partial  the value covers a day that may not be over, so it will still grow. Leave it out of an average.
@@ -29,6 +29,9 @@
 --   caffeine    is the sum of that day's caffeine_drink rows. Read one or the other.
 --   eyes        one visit can give a metric several rows, and `note` then opens with which reading each is. Read the
 --               whole note: it is where a figure he does not trust says so.
+--   blood       many results are limits or words, so look at comparator and value_text before counting or averaging. date
+--               is the one his Sheet gives the draw, which can hold the results of a second visit some days later.
+--               blood_draws has the conditions of each draw.
 --
 -- THIS REPO IS PUBLIC. A source whose metric names would tell something about his health, as the names of lab tests do,
 -- gives them from its own table, and they are never spelled out here.
@@ -259,4 +262,13 @@ UNION ALL
 SELECT
     metric, date, tested_at, value, NULL, NULL, NULL, note, false, 'man_vs_myopia',
     'eye_acuity_tests ' || metric || ' ' || (tested_at AT TIME ZONE 'UTC') || ' UTC'
-FROM eye_acuity_tests;
+FROM eye_acuity_tests
+
+UNION ALL
+
+-- Blood results. The names of the metrics are in the table.
+SELECT
+    metric, drawn_on, NULL, value, comparator, value_text, flag, note, false, 'bloodwork_sheet',
+    'blood_results ' || metric || ' ' || drawn_on
+FROM blood_results
+WHERE value IS NOT NULL OR value_text IS NOT NULL;

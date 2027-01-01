@@ -71,6 +71,9 @@ CREATE TABLE IF NOT EXISTS metric_targets (
     set_on    DATE,                                 -- when it was set, NULL when nobody recorded it
     PRIMARY KEY (metric, direction, set_by)
 );
+-- For a target that comes from a note in his bloodwork Sheet: the words there that say it, exactly. The nightly load of
+-- that Sheet reports when the note no longer holds them, so that a target he changed there is changed here (Linear KEV-2925)
+ALTER TABLE metric_targets ADD COLUMN IF NOT EXISTS sheet_quote TEXT;
 
 -- Stretches of his life that metrics are read against, such as a stay in another city. One label can have several.
 CREATE TABLE IF NOT EXISTS periods (
@@ -82,7 +85,8 @@ CREATE TABLE IF NOT EXISTS periods (
     PRIMARY KEY (label, started_on)
 );
 
--- His blood draws. The results are values, in metric_values; here is what is true of the draw as a whole.
+-- His blood draws. The results are values, in metric_values; here is what is true of the draw as a whole. The load of his
+-- bloodwork Sheet fills it (blood.sql). One draw can hold the results of a second visit some days later.
 CREATE TABLE IF NOT EXISTS blood_draws (
     drawn_on    DATE    PRIMARY KEY,
     has_results BOOLEAN NOT NULL,                   -- false while a draw has been made and its results are not in
