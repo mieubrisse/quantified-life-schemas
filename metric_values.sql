@@ -1,12 +1,12 @@
--- metric_values: Kevin's sleep, heart, activity, body, training, caffeine, eye and one-off readings and his blood results,
--- one row per value, in the same columns whatever recorded it (Linear KEV-2924). His screen time is not in it. Read this
--- for any question about a metric, or about two from different sources. Go to a source's own table only for what is not
--- here, such as the stage timeline of a night or the sets of a workout.
+-- metric_values: Kevin's sleep, heart, activity, body, training, caffeine, eye and one-off readings, his blood results, and
+-- the daily numbers of his agent factory, one row per value, in the same columns whatever recorded it (Linear KEV-2924).
+-- His screen time is not in it. Read this for any question about a metric, or about two from different sources. Go to a
+-- source's own table only for what is not here, such as the stage timeline of a night or the sets of a workout.
 --
 -- It is a plain view, worked out as it is read, so it cannot lag its tables. Apply it after every other file.
 --
 --   metric      defined in metrics, with its unit and how many days a value covers
---   date        his local day. A night is on the day he woke up.
+--   date        his local day. A night is on the day he woke up. For the factory, the day in São Paulo.
 --   moment      when it was measured or taken, or when the night began. NULL when only the day is known, and for a
 --               figure over a day, training included
 --   value       the number, in the metric's unit. NULL when the result is words
@@ -32,6 +32,9 @@
 --   blood       many results are limits or words, so look at comparator and value_text before counting or averaging. date
 --               is the one his Sheet gives the draw, which can hold the results of a second visit some days later.
 --               blood_draws has the conditions of each draw.
+--   factory     finished days only. Many of its metrics cover the 7 or 28 days to a date, as span_days in metrics says, so
+--               the values of neighbouring dates share days. A note gives the definition a value was counted by where the
+--               metric's has changed since: read both before comparing across that.
 --
 -- THIS REPO IS PUBLIC. A source whose metric names would tell something about his health, as the names of lab tests do,
 -- gives them from its own table, and they are never spelled out here.
@@ -271,4 +274,12 @@ SELECT
     metric, drawn_on, NULL, value, comparator, value_text, flag, note, false, 'bloodwork_sheet',
     'blood_results ' || metric || ' ' || drawn_on
 FROM blood_results
-WHERE value IS NOT NULL OR value_text IS NOT NULL;
+WHERE value IS NOT NULL OR value_text IS NOT NULL
+
+UNION ALL
+
+-- The factory's numbers. The names of the metrics are in the table.
+SELECT
+    metric, date, NULL, value, NULL, NULL, NULL, 'Counted by an earlier definition: ' || earlier_definition, false,
+    'factory_metrics', 'factory_metric_days ' || metric || ' ' || date
+FROM factory_metric_days;
