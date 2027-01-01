@@ -1,0 +1,215 @@
+-- metric_values: every number about Kevin in this database, one row per value, in the same columns whatever recorded it
+-- (Linear KEV-2924). Read this for any question about a metric, or about two from different sources. Go to a source's
+-- own table only for what is not here, such as the stages of a night or the sets of a workout.
+--
+-- It is a plain view, worked out as it is read, so it cannot lag its tables. Apply it after every other file.
+--
+--   metric      defined in metrics, with its unit and how many days a value covers
+--   date        his local day. A night is on the day he woke up.
+--   moment      when it was measured or taken, or when the night began. NULL when only the day is known, and for a
+--               figure over a day, training included
+--   value       the number, in the metric's unit. NULL when the result is words
+--   comparator  '<' or '>' when value is a limit and not a measurement: '<' and 30 is "under 30"
+--   value_text  the result as given, where it is no number
+--   flag        a mark he put on this value, such as red or yellow
+--   note        what was said about this value
+--   is_partial  the value covers a day that may not be over, so it will still grow. Leave it out of an average.
+--   source      what recorded it. Where that changes within one metric, the two sides may not compare: see below.
+--   source_row  the row it comes from: the table, then its key
+--
+-- WHAT GIVES A WRONG ANSWER
+--   no row      is a day nobody measured. It is never a zero, and for caffeine not a day without any.
+--   sleep       source changes from fitbit to google_health at 2026-11-03, and the two score a night otherwise. Compare
+--               minutes awake, asleep and in a stage, and efficiency, within one side. Time in bed compares across it.
+--   moment      is NULL on the fitbit nights, whose clock times are wrong (Linear KEV-2403)
+--   fitnotes    training he logged before Hevy, without a time of day or kind of set, so it has no workout_minutes and no
+--               working_sets
+--   caffeine    is the sum of that day's caffeine_drink rows. Read one or the other.
+--
+-- THIS REPO IS PUBLIC. A source whose metric names would tell something about his health, as the names of lab tests do,
+-- gives them from its own table, and they are never spelled out here.
+CREATE OR REPLACE VIEW metric_values AS
+WITH today AS (
+    -- The earliest day it can still be where he is, which the database does not know: this zone is a safe guess
+    SELECT (now() AT TIME ZONE 'America/Los_Angeles')::date AS date
+),
+workout_days AS (
+    SELECT
+        date,
+        is_fitnotes_import,
+        count(*) AS workouts,
+        sum(extract(epoch FROM ended_at - started_at) / 60) AS minutes
+    FROM hevy_workouts
+    GROUP BY date, is_fitnotes_import
+),
+set_days AS (
+    -- An exercise is picked by its template, since Hevy can rename it. A lift counts from one full repetition up.
+    SELECT
+        date,
+        is_fitnotes_import,
+        count(*) FILTER (WHERE set_type <> 'warmup' AND reps > 0) AS working_sets,
+        -- Running, cycling, spinning, rowing machine, swimming, stair machine
+        sum(duration_seconds) FILTER (WHERE exercise_template_id IN (
+            'AC1BB830', 'D8F7F851', '213AB238', '0222DB42', 'B60A678F', '4377A52C'
+        )) / 60.0 AS cardio_minutes,
+        sum(duration_seconds) FILTER (
+            WHERE exercise_template_id = '38d57963-c1f4-47d5-a141-8091e31b9df2'
+        ) / 60.0 AS bouldering_minutes,
+        max(weight_kg) FILTER (WHERE exercise_template_id = 'D04AC939' AND reps > 0) AS squat,
+        max(weight_kg) FILTER (WHERE exercise_template_id = '79D0BB3A' AND reps > 0) AS bench_press,
+        max(weight_kg) FILTER (WHERE exercise_template_id = 'C6272009' AND reps > 0) AS deadlift,
+        max(weight_kg) FILTER (WHERE exercise_template_id = '7B8D84E8' AND reps > 0) AS overhead_press
+    FROM hevy_workout_sets
+    JOIN hevy_workouts USING (workout_id)
+    GROUP BY date, is_fitnotes_import
+)
+
+-- Sleep: the main sleep of each night, each once
+SELECT
+    figure.metric,
+    night.sleep_date AS date,
+    CASE WHEN night.sleep_date >= '2026-11-03' THEN night.start_time END AS moment,
+    figure.value::numeric AS value,
+    NULL::text AS comparator,
+    NULL::text AS value_text,
+    NULL::text AS flag,
+    NULL::text AS note,
+    false AS is_partial,
+    CASE WHEN night.sleep_date >= '2026-11-03' THEN 'google_health' ELSE 'fitbit' END AS source,
+    'sleep_summary ' || (night.start_time AT TIME ZONE 'UTC') || ' UTC' AS source_row
+FROM sleep_summary_deduplicated AS night
+CROSS JOIN LATERAL (VALUES
+    ('time_in_bed', night.duration_ms / 60000.0),
+    ('sleep_efficiency', night.efficiency_pct),
+    -- NULL in a session without stages, and so is its time awake, which the table holds as a 0 that is no count
+    ('time_asleep', night.deep_minutes + night.light_minutes + night.rem_minutes),
+    ('deep_sleep', night.deep_minutes),
+    ('light_sleep', night.light_minutes),
+    ('rem_sleep', night.rem_minutes),
+    ('time_awake_in_bed', CASE WHEN night.deep_minutes IS NOT NULL THEN night.wake_minutes END)
+) AS figure (metric, value)
+WHERE night.is_main_sleep AND figure.value IS NOT NULL
+
+UNION ALL
+
+-- Heart, breathing and activity, a row a day
+SELECT
+    figure.metric, day.date, NULL, figure.value::numeric, NULL, NULL, NULL, NULL,
+    figure.is_over_the_day AND day.date >= today.date,
+    'google_health',
+    'google_health_daily ' || day.date
+FROM google_health_daily AS day
+CROSS JOIN today
+CROSS JOIN LATERAL (VALUES
+    ('resting_heart_rate', day.resting_heart_rate_bpm, false),
+    ('heart_rate_avg', day.heart_rate_avg_bpm, true),
+    ('heart_rate_min', day.heart_rate_min_bpm, true),
+    ('heart_rate_max', day.heart_rate_max_bpm, true),
+    ('heart_rate_variability', day.hrv_rmssd_ms, false),
+    ('heart_rate_variability_deep_sleep', day.hrv_deep_sleep_rmssd_ms, false),
+    ('breathing_rate', day.breaths_per_minute, false),
+    ('oxygen_saturation_avg', day.oxygen_saturation_avg_pct, false),
+    ('oxygen_saturation_low', day.oxygen_saturation_low_pct, false),
+    ('oxygen_saturation_high', day.oxygen_saturation_high_pct, false),
+    ('skin_temperature', day.skin_temperature_c, false),
+    ('skin_temperature_baseline', day.skin_temperature_baseline_c, false),
+    ('steps', day.steps, true),
+    ('distance_moved', day.distance_m, true),
+    ('active_energy', day.active_energy_kcal, true),
+    ('total_energy', day.total_energy_kcal, true),
+    ('light_activity', day.light_activity_minutes, true),
+    ('moderate_activity', day.moderate_activity_minutes, true),
+    ('vigorous_activity', day.vigorous_activity_minutes, true),
+    ('sedentary_time', day.sedentary_minutes, true),
+    ('heart_zone_light', day.heart_zone_light_minutes, true),
+    ('heart_zone_moderate', day.heart_zone_moderate_minutes, true),
+    ('heart_zone_vigorous', day.heart_zone_vigorous_minutes, true),
+    ('heart_zone_peak', day.heart_zone_peak_minutes, true),
+    ('heart_zone_moderate_from', day.heart_zone_moderate_from_bpm, false),
+    ('heart_zone_vigorous_from', day.heart_zone_vigorous_from_bpm, false),
+    ('heart_zone_peak_from', day.heart_zone_peak_from_bpm, false)
+) AS figure (metric, value, is_over_the_day)
+WHERE figure.value IS NOT NULL
+
+UNION ALL
+
+-- Caffeine, drink by drink. Some apps send a drink logged without a time as one at midnight.
+SELECT
+    'caffeine_drink', taken_at_local::date, CASE WHEN taken_at_local::time <> '00:00' THEN taken_at END,
+    caffeine_mg::numeric, NULL, NULL, NULL, drink, false, 'google_health',
+    'google_health_caffeine ' || data_point_name
+FROM google_health_caffeine
+WHERE removed_at IS NULL
+
+UNION ALL
+
+-- and the same by the day
+SELECT
+    'caffeine', taken_at_local::date, NULL, sum(caffeine_mg::numeric), NULL, NULL, NULL, NULL,
+    taken_at_local::date >= min(today.date), 'google_health',
+    'google_health_caffeine ' || string_agg(data_point_name, ', ' ORDER BY taken_at, data_point_name)
+FROM google_health_caffeine
+CROSS JOIN today
+WHERE removed_at IS NULL
+GROUP BY taken_at_local::date
+
+UNION ALL
+
+-- Weight and body measurements
+SELECT
+    figure.metric, body.date, NULL, figure.value, NULL, NULL, NULL, NULL, false, 'hevy',
+    'hevy_body_measurements ' || body.date
+FROM hevy_body_measurements AS body
+CROSS JOIN LATERAL (VALUES
+    ('weight', body.weight_kg),
+    ('lean_mass', body.lean_mass_kg),
+    ('body_fat', body.fat_percent),
+    ('neck', body.neck_cm),
+    ('shoulders', body.shoulder_cm),
+    ('chest', body.chest_cm),
+    ('abdomen', body.abdomen_cm),
+    ('waist', body.waist_cm),
+    ('hips', body.hips_cm),
+    ('left_bicep', body.left_bicep_cm),
+    ('right_bicep', body.right_bicep_cm),
+    ('left_forearm', body.left_forearm_cm),
+    ('right_forearm', body.right_forearm_cm),
+    ('left_thigh', body.left_thigh_cm),
+    ('right_thigh', body.right_thigh_cm),
+    ('left_calf', body.left_calf_cm),
+    ('right_calf', body.right_calf_cm)
+) AS figure (metric, value)
+WHERE figure.value IS NOT NULL
+
+UNION ALL
+
+-- Training, by the day
+SELECT
+    figure.metric, workout_days.date, NULL, figure.value::numeric, NULL, NULL, NULL, NULL,
+    workout_days.date >= today.date,
+    CASE WHEN is_fitnotes_import THEN 'fitnotes' ELSE 'hevy' END,
+    'hevy_workouts ' || workout_days.date
+FROM workout_days
+LEFT JOIN set_days USING (date, is_fitnotes_import)
+CROSS JOIN today
+CROSS JOIN LATERAL (VALUES
+    ('workouts', workouts),
+    ('workout_minutes', CASE WHEN NOT is_fitnotes_import THEN minutes END),
+    ('working_sets', CASE WHEN NOT is_fitnotes_import THEN nullif(working_sets, 0) END),
+    ('cardio_minutes', cardio_minutes),
+    ('bouldering_minutes', bouldering_minutes),
+    ('squat_heaviest_set', squat),
+    ('bench_press_heaviest_set', bench_press),
+    ('deadlift_heaviest_set', deadlift),
+    ('overhead_press_heaviest_set', overhead_press)
+) AS figure (metric, value)
+WHERE figure.value IS NOT NULL
+
+UNION ALL
+
+-- One-off readings, those copied out of a file included
+SELECT
+    metric, taken_on, taken_at, value, NULL, NULL, NULL, note, false,
+    CASE WHEN reading LIKE 'file:%' THEN split_part(substr(reading, 6), '#', 1) ELSE 'dictated' END,
+    'health_readings ' || reading || ' ' || metric
+FROM health_readings;
