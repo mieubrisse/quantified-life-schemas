@@ -1,7 +1,7 @@
--- metric_values: Kevin's sleep, heart, activity, body, training, caffeine and one-off readings, one row per value, in the
--- same columns whatever recorded it (Linear KEV-2924). His screen time is not in it. Read this for any question about a
--- metric, or about two from different sources. Go to a source's own table only for what is not here, such as the stage
--- timeline of a night or the sets of a workout.
+-- metric_values: Kevin's sleep, heart, activity, body, training, caffeine, eye and one-off readings, one row per value,
+-- in the same columns whatever recorded it (Linear KEV-2924). His screen time is not in it. Read this for any question
+-- about a metric, or about two from different sources. Go to a source's own table only for what is not here, such as
+-- the stage timeline of a night or the sets of a workout.
 --
 -- It is a plain view, worked out as it is read, so it cannot lag its tables. Apply it after every other file.
 --
@@ -26,6 +26,8 @@
 --   fitnotes    training he logged before Hevy, without a time of day or kind of set, so it has no workout_minutes and no
 --               working_sets
 --   caffeine    is the sum of that day's caffeine_drink rows. Read one or the other.
+--   eyes        one visit can give a metric several rows, and `note` then opens with which reading each is. Read the
+--               whole note: it is where a figure he does not trust says so.
 --
 -- THIS REPO IS PUBLIC. A source whose metric names would tell something about his health, as the names of lab tests do,
 -- gives them from its own table, and they are never spelled out here.
@@ -236,4 +238,24 @@ SELECT
     metric, taken_on, taken_at, value, NULL, NULL, NULL, note, false,
     CASE WHEN reading LIKE 'file:%' THEN split_part(substr(reading, 6), '#', 1) ELSE 'dictated' END,
     'health_readings ' || reading || ' ' || metric
-FROM health_readings;
+FROM health_readings
+
+UNION ALL
+
+-- Eye exams. The names of the metrics are in the table.
+SELECT
+    reading.metric, visit.date, visit.moment, reading.value, NULL, reading.value_text, reading.flag,
+    nullif(concat_ws(E'\n', reading.label, reading.cell_note, visit.note, 'Device: ' || visit.device), ''),
+    false, reading.source,
+    'eye_measurements ' || reading.sheet_row || ' ' || reading.metric || ' ' || reading.position
+FROM eye_measurements AS reading
+JOIN eye_visits AS visit USING (sheet_row)
+WHERE reading.value IS NOT NULL OR reading.value_text IS NOT NULL
+
+UNION ALL
+
+-- and the acuity tests he takes himself
+SELECT
+    metric, date, tested_at, value, NULL, NULL, NULL, note, false, 'man_vs_myopia',
+    'eye_acuity_tests ' || metric || ' ' || (tested_at AT TIME ZONE 'UTC') || ' UTC'
+FROM eye_acuity_tests;
