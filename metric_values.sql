@@ -15,7 +15,8 @@
 --   flag        a mark he put on this value, such as red or yellow
 --   note        what was said about this value
 --   is_partial  the value covers a day that may not be over, so it will still grow. Leave it out of an average.
---   source      what recorded it. Where that changes within one metric, the two sides may not compare: see below.
+--   source      what recorded it. Where that changes within one metric, the two sides may not compare: sources_compare
+--               in metrics says, and see below.
 --   source_row  the row it comes from: the table, then its key
 --
 -- WHAT GIVES A WRONG ANSWER

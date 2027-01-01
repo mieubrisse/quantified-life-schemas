@@ -50,6 +50,17 @@ CREATE TABLE IF NOT EXISTS metrics (
     note        TEXT                                -- a lasting remark about the metric, as opposed to one value of it
 );
 
+-- What a page or a query needs to draw a metric it has never heard of (Linear KEV-2926)
+--
+--   combine          how the values of a week or a month make one figure. 'average' is over the days that have one.
+--                    'total' is for what has a row only on days he did or logged some, so a week's figure is their sum.
+--                    'highest' is for a best, such as the heaviest set.
+--   sources_compare  false where two sources do not measure it alike, so that a change of source within it is not a change
+--                    in him: no average and no trend goes across that.
+ALTER TABLE metrics
+    ADD COLUMN IF NOT EXISTS combine TEXT NOT NULL DEFAULT 'average' CHECK (combine IN ('average', 'total', 'highest')),
+    ADD COLUMN IF NOT EXISTS sources_compare BOOLEAN NOT NULL DEFAULT true;
+
 -- The levels he aims for. A lab's own reference range is not one: it stays in the note of the result it came with.
 CREATE TABLE IF NOT EXISTS metric_targets (
     metric    TEXT    NOT NULL REFERENCES metrics (metric),
